@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hamburg heute</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e9eaec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Hamburg">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@6.0.1/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<style>
+/* Hell, runde weiße Karten auf Grau, Schwarz für Bedienung, Orange für das, was jetzt zählt */
+:root{color-scheme:light;--bg:#e9eaec;--card:#fff;--soft:#f4f5f6;--line:#e6e8ea;--ink:#14171a;--mute:#616a72;--or:#f2631f;--ort:#b93f07;--live:#14804a;--late:#b54708;--bad:#c4281c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Geist Variable",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;
+ padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h2{font-size:18px;font-weight:600;margin:0;line-height:1.2;letter-spacing:-.01em}h3{font-size:16px;margin:0;font-weight:600}p{margin:0}a{color:inherit}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+main button,#cfg,dialog button{flex:none;min-height:44px;padding:0 18px;border:0;border-radius:14px;background:var(--soft);font-weight:500}main button:hover,#cfg:hover{background:#e3e5e8}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+header,main,footer,#warn,#shop,#ships{max-width:1560px;margin-inline:auto}
+header{display:flex;align-items:center;gap:8px 28px;margin-bottom:14px}
+#clock{font-size:40px;font-weight:600;letter-spacing:-.04em;line-height:1}#date{color:var(--mute)}#cfg{margin-left:auto;background:#fff}
+#warn{background:var(--bad);color:#fff;border-radius:18px;padding:14px 18px;margin-bottom:14px;font-weight:500}
+
+main{display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}
+section{background:var(--card);border-radius:24px;padding:18px 20px}
+#c-kel{grid-area:1/1/2/5}#c-dam{grid-area:2/1/3/5}#c-bus{grid-area:1/5/3/9}#c-rain{grid-area:1/9/3/13}
+#c-net,#c-bike,#c-days{grid-column:span 4}#c-wind{grid-column:span 7}#c-elbe{grid-column:span 5}#c-net{order:1}#c-bike{order:2}#c-days{order:3}#c-wind{order:4}#c-elbe{order:5}#c-sport{order:6;grid-column:1/-1}
+@media(max-width:1180px){main{grid-template-columns:1fr 1fr}main section{grid-area:auto!important}#c-kel{order:-4}#c-rain{order:-3}#c-bus{order:-2}#c-dam{order:-1}}
+@media(max-width:760px){header{column-gap:12px}#now span,#cfg{font-size:15px}#cfg{padding:0 13px}#clock{font-size:34px}#date{font-size:14px}#now svg{width:32px}#now b{font-size:27px}main{grid-template-columns:minmax(0,1fr)}section{padding:16px}#c-kel{order:-4}#c-bus{order:-3}#c-rain{order:-2}}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}.top small,.mute{color:var(--mute);font-size:14px}.top small{white-space:nowrap}
+.more{margin-top:12px;font-size:14px;color:var(--mute)}
+.st{font-weight:600}.st.ok{color:var(--live)}.st.warn{color:var(--late)}.st.bad{color:var(--bad)}
+.row{display:grid;grid-template-columns:46px 1fr repeat(3,60px);gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.badge{font-weight:600;text-align:center;border-radius:8px;padding:3px 0;font-size:15px}
+.dir{line-height:1.25;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}.dir small,.bike small,.hd small{display:block;color:var(--mute);font-size:13px}
+.dep{text-align:center;line-height:1.15}.dep b{font-size:23px;font-weight:600;display:block}.dep small{font-size:13px;color:var(--mute);white-space:nowrap}
+.dep.go{background:var(--or);border-radius:12px;padding:4px 0}.dep.go b,.dep.go small{color:#14171a!important}
+.live small,small.live{color:var(--live)}.late small,small.late{color:var(--late)}.off b,.train.off>b{text-decoration:line-through;color:var(--bad)}.off small{color:var(--bad)}
+.train{display:grid;grid-template-columns:70px 54px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.train>b{font-size:22px;font-weight:600;line-height:1.1}.train .in{text-align:right;line-height:1.25}.train .in b{font-weight:600}.train.miss{color:#7b848b}.train.miss .badge{opacity:.5}.train.next{background:#fdeee6;border-radius:14px;border-color:transparent;margin:0 -10px;padding-inline:10px}.train.next+.train{border-color:transparent}
+.train small{display:block;font-size:13px;color:var(--mute)}.train small.live{color:var(--live)}.train small.late{color:var(--late)}
+.msg{color:var(--mute);padding:14px 0}
+@media(max-width:520px){.row{grid-template-columns:42px 1fr repeat(2,60px)}.row .dep:nth-child(5){display:none}.dir{font-size:15px}.train{grid-template-columns:62px 52px 1fr auto;gap:8px}}
+.line{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.line small{color:var(--mute);font-size:13px}#alerts p{background:#fdeee6;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}
+.bike,.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.25}.bike b{font-size:23px;font-weight:600}.bike.few b{color:var(--bad)}.bike:first-child b{background:var(--or);color:#14171a;border-radius:12px;padding:3px 12px}.hd b{font-weight:500;font-size:15px;white-space:nowrap}
+#hours,#days{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;text-align:center;margin-top:14px;font-size:14px}
+#hours svg,#days svg{width:28px;height:28px;display:block;margin:3px auto}#hours small,#days small{color:var(--mute);display:block;font-size:13px}#days{border-top:1px solid var(--line);padding-top:12px}
+#map{height:210px;border-radius:18px;background:#dfe3e6;z-index:0}#map .leaflet-tile-pane{filter:grayscale(1) brightness(1.05) contrast(.85)}#map .leaflet-tooltip{font:600 13px "Geist Variable",sans-serif;border-radius:9px;color:#14171a}
+#play{display:flex;gap:12px;align-items:center;margin-top:8px}#play input{flex:1;height:44px;accent-color:var(--or)}#play output{width:112px;text-align:right;font-size:14px}
+#bars{display:flex;align-items:flex-end;gap:3px;height:40px;border-bottom:1px solid var(--line)}#bars i{flex:1;background:#2f80ed;border-radius:3px 3px 0 0}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin:3px 0 12px}
+#level{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}#level b{font-size:34px;font-weight:600;letter-spacing:-.03em}#curve{width:100%;height:130px;margin:10px 0;display:block;overflow:visible}#curve text{font-size:13px;fill:#616a72}
+.wd+.wd{margin-top:18px}.wb{display:flex;gap:4px;height:78px;margin-top:8px;border-bottom:1px solid var(--line)}.wb div{flex:1;position:relative}.wb i,.wb u{position:absolute;bottom:0;left:0;right:0;border-radius:4px 4px 0 0;background:#e3e6e9}.wb u{background:#8d979f}.wb .in u{background:var(--or)}.wb .in i{background:#fbd5c2}.wx{display:flex;gap:4px;font-size:13px;color:var(--mute)}.wx span{flex:1;white-space:nowrap}
+footer{margin-top:20px;color:var(--mute);font-size:13px}
+dialog{background:#fff;border:0;border-radius:24px;padding:22px;width:min(440px,92vw);max-height:88vh;color:var(--ink)}dialog::backdrop{background:#14171a88}dialog [value=ok]{background:#14171a;color:#fff}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0}dialog input{width:76px;height:44px;font-size:16px;text-align:center;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+body{display:flex;flex-direction:column}body>*{width:100%}[hidden]{display:none!important}
+#now{display:flex;align-items:center;gap:8px;line-height:1.2}#now svg{width:42px}#now b{font-size:32px;font-weight:600;letter-spacing:-.03em}#now span{color:var(--mute)}
+#shop{background:#14171a;color:#fff;border-radius:18px;padding:12px 18px;margin-bottom:14px;font-weight:500}
+.second{margin-top:16px}
+#p3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}#p3 div{background:var(--soft);border-radius:14px;padding:9px 4px;text-align:center;line-height:1.25}#p3 small{display:block;font-size:13px;color:var(--mute)}#p3 b{font-size:25px;font-weight:600;letter-spacing:-.02em}#p3 .wet{background:#dcebfd}#p3 .wet small{color:#3d4a57}
+#hours{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}#days{border:0;padding:0;margin:6px 0 0}
+#sport{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px}#sport h3{display:flex;gap:10px;align-items:center;padding-bottom:10px}#sport h3 span{min-width:58px;padding:3px 9px}
+.game{display:grid;grid-template-columns:88px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.3}.game b{font-weight:600}.game small{display:block;color:var(--mute);font-size:13px}.game .home{color:var(--live);font-weight:600}
+@media(max-width:900px){#sport{grid-template-columns:minmax(0,1fr);gap:18px}}
+#ships{order:1;margin-top:14px}#ships iframe{border-radius:16px;display:block}footer{order:2}
+#bar{display:none}@media(min-width:1181px){#map{height:300px}}@media(max-width:760px){#now span{display:none}#bar{display:flex;justify-content:space-between;gap:10px;background:#dcebfd;border-radius:18px;padding:11px 16px;margin-bottom:14px;font-weight:600;font-size:15px}#bar:empty{display:none}#bar span{font-weight:400;white-space:nowrap}}</style>
+</head>
+<body>
+<header><div><div id="clock"></div><div id="date"></div></div><div id="now"></div><button id="cfg">Einstellen</button></header>
+<div id="warn" role="status" hidden></div>
+<div id="bar"></div>
+<div id="shop" role="status" hidden></div>
+<main>
+<section id="c-kel"><div class="top"><h2>U1 und U3 ab Kellinghusenstraße</h2><small id="s-kel"></small></div><div id="kel"><p class="msg">Lädt …</p></div></section>
+<section id="c-bus"><div class="top"><h2>Bus ab Julius-Reincke-Stieg</h2><small id="s-jul"></small></div><div id="jul"><p class="msg">Lädt …</p></div><div class="top second"><h2>Bus ab Tarpenbekstraße</h2><small id="s-tar"></small></div><div id="tar"><p class="msg">Lädt …</p></div></section>
+<section id="c-rain"><div class="top"><h2 id="rain">Regen wird geladen …</h2></div><div id="p3"></div><div id="bars"></div><div class="axis" id="axis"></div><div id="map"></div><div id="play"><button id="pp" aria-label="Radar abspielen oder anhalten">Pause</button><input id="t" type="range" min="0" max="0" value="0" aria-label="Zeitpunkt"><output id="tl"></output></div><div id="hours"></div></section>
+<section id="c-dam"><div class="top"><h2>Regio nach Kiel ab Dammtor</h2><small id="s-dam"></small></div><div id="dam"><p class="msg">Lädt …</p></div></section>
+<section id="c-net"><div class="top"><h2>Störungen</h2><small id="s-net"></small></div><div id="lines"></div><div id="alerts"></div><p class="more"><a href="https://www.hvv.de/">Meldungen beim hvv</a></p></section>
+<section id="c-bike"><div class="top"><h2>StadtRAD</h2><small id="s-bike"></small></div><div id="bikes"><p class="msg">Lädt …</p></div></section>
+<section id="c-wind"><div class="top"><h2>Wind und Segeln</h2><small id="s-wind"></small></div><div id="wind"><p class="msg">Lädt …</p></div></section>
+<section id="c-days"><div class="top"><h2>Nächste Tage</h2><small id="s-days"></small></div><div id="days"></div></section>
+<section id="c-elbe"><div class="top"><h2>Elbe</h2><small id="s-elbe"></small></div><p id="level">Lädt …</p><svg id="curve" role="img" aria-label="Wasserstand der letzten 26 Stunden"></svg><p class="mute" id="tides"></p><p class="more"><a href="https://wasserstand.bsh.de/hamburg_st_pauli">Amtliche Hochwasservorhersage</a></p></section>
+<section id="c-sport"><div class="top"><h2>Nächste Spiele</h2></div><div id="sport"><p class="msg">Lädt …</p></div></section>
+</main>
+<footer><p><span style="color:var(--live)">Grün</span>: Echtzeit, pünktlich. <span style="color:var(--late)">Orange Schrift</span>: verspätet. Grau: nur Fahrplan. Orange Fläche: die nächste, die du schaffst.</p>
+<p>Fahrpläne: <a href="https://transitous.org/sources/">Transitous und Quellen</a>. Wetter: <a href="https://www.dwd.de/">Deutscher Wetterdienst</a> über <a href="https://brightsky.dev/">Bright Sky</a>. Pegel: <a href="https://www.pegelonline.wsv.de/">PEGELONLINE der WSV</a>. Räder: <a href="https://citybik.es/">CityBikes</a>. Spiele: <a href="https://www.openligadb.de/">OpenLigaDB</a> und <a href="https://hthc.de/hockey/termine-hockey/">HTHC</a>. Schiffe: <a href="https://www.vesselfinder.com/">VesselFinder</a>. Karte: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>. <a id="src" hidden>Quellcode und Kontakt</a></p></footer>
+<dialog id="dlg"><form method="dialog"><h2>Einstellungen</h2><p class="mute">Gelten nur auf diesem Gerät.</p><div id="fields"></div><button value="ok">Speichern</button> <button value="no">Abbrechen</button></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script>
+{
+// ---------- Konfiguration ----------
+const LAT=53.5905, LON=9.9755;
+const STOPS={
+ kel:{id:'de-DELFI_de:02000:90904:1:909008',mode:'SUBWAY',lines:['U1','U3'],n:44,
+  via:{909014:'über Schlump, Landungsbrücken, Hbf',909015:'über Barmbek',909009:'über Ohlsdorf',909008:'über Jungfernstieg, Hbf Süd'}},
+ jul:{id:'de-DELFI_de:02000:90015::900071',mode:'BUS',lines:['20','25'],n:40,via:{}},
+ tar:{id:'de-DELFI_de:02000:90039::900069',mode:'BUS',lines:['22','X22','105'],n:60,via:{}},
+ dam:{id:'de-DELFI_de:02000:8002548',mode:'REGIONAL_RAIL',n:36,every:120}};
+const COL={U1:['#006ab3','#fff'],U3:['#ffdd00','#000'],20:['#e2001a','#fff'],25:['#e2001a','#fff'],22:['#e2001a','#fff'],105:['#e2001a','#fff'],X22:['#5fb358','#000'],RE7:['#ef7c00','#000'],RE70:['#c30732','#fff']};
+const FIELDS={kel:['Kellinghusenstraße: Weg in Min.',5],jul:['Julius-Reincke-Stieg: Weg in Min.',0],tar:['Tarpenbekstraße: Weg in Min.',0],dam:['Dammtor: Weg in Min.',25],wmin:['Segeln: Wind ab … kn',7],wmax:['Segeln: Wind bis … kn',18],gmax:['Segeln: Böen bis … kn',25]};
+
+// ---------- Hilfen ----------
+const $=i=>document.getElementById(i), MIN=6e4;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=(x,d=0)=>x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('dash.'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('dash.'+k,JSON.stringify(v))}catch{}};
+const fmt=o=>{const f=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',...o});return d=>f.format(new Date(d))};
+const hm=fmt({hour:'2-digit',minute:'2-digit'}), wd=fmt({weekday:'short'}), longDate=fmt({weekday:'long',day:'numeric',month:'long'}), hourOf=d=>+hm(d).slice(0,2);
+const isoDay=d=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(d));
+let cfg={...Object.fromEntries(Object.entries(FIELDS).map(([k,v])=>[k,v[1]])),...load('cfg',{})};
+const get=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),2e4);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}};
+
+// ---------- Abfahrten ----------
+const data={}; // Station -> {deps, at, err}
+async function pull(k){
+ const s=STOPS[k], lead=k==='kel'?cfg.kel:0;
+ const q=new URLSearchParams({stopId:s.id,n:s.n,mode:s.mode,time:new Date(Date.now()+lead*MIN).toISOString()});
+ try{
+  const j=await get('https://api.transitous.org/api/v5/stoptimes?'+q), seen=new Map();
+  for(const x of j.stopTimes){
+   const p=x.place, plat=p.stopId.split(':').pop();
+   const d={line:x.routeShortName,head:x.headsign,to:x.tripTo?.name||'',plat,dep:+new Date(p.departure),plan:+new Date(p.scheduledDeparture),rt:x.realTime,off:x.cancelled||x.tripCancelled,id:x.tripId,al:[...(p.alerts||[]),...(x.alerts||[])].map(a=>a.headerText).filter(Boolean)};
+   const key=[d.line,d.plan,k==='dam'?d.head:plat].join('|'), o=seen.get(key);
+   if(!o||(!o.rt&&d.rt))seen.set(key,d);
+  }
+  data[k]={deps:[...seen.values()].sort((a,b)=>a.dep-b.dep),at:Date.now()};
+ }catch(e){data[k]={...data[k],err:true}}
+ drawStop(k);drawTrouble();
+}
+const cls=d=>d.off?'off':d.rt?(d.dep-d.plan>=MIN?'late':'live'):'';
+const delay=d=>{const m=Math.round((d.dep-d.plan)/MIN);return m>0?' +'+m:''};
+const badge=l=>{const c=COL[l]||['#445','#fff'];return `<span class="badge" style="background:${c[0]};color:${c[1]}">${esc(l)}</span>`};
+function drawStop(k){
+ const s=STOPS[k], d=data[k], now=Date.now(), lead=cfg[k]; if(!d)return;
+ $('s-'+k).textContent=d.err?(d.at?'offline, Stand '+hm(d.at):''):lead?(k==='dam'?`Weg ${lead} Min.`:`ab ${lead} Min.`):'';
+ if(!d.deps){$(k).innerHTML='<p class="msg">Keine Verbindung zum Fahrplandienst. Neuer Versuch in einer Minute.</p>';return}
+ const mins=x=>Math.floor((x.dep-now)/MIN);
+ if(k==='dam'){
+  const all=d.deps.filter(x=>x.dep>now), kiel=all.filter(x=>/^Kiel/.test(x.to)||/^Kiel/.test(x.head)).slice(0,5);
+  const next=kiel.find(x=>mins(x)>=lead&&!x.off);
+  $(k).innerHTML=kiel.map(x=>{
+   const m=mins(x), split=all.some(y=>y!==x&&y.line===x.line&&y.plan===x.plan&&!/^Kiel/.test(y.to));
+   const state=x.off?'fällt aus':x.rt?(delay(x)?delay(x).trim()+' Min., fährt '+hm(x.dep):'pünktlich'):'laut Plan', go=x.dep-lead*MIN;
+   return `<div class="train ${x.off?'off':''} ${m<lead?'miss':''} ${x===next?'next':''}"><b>${hm(x.plan)}</b>${badge(x.line)}<div>${split?'Zugteil nach Kiel beachten':'Direkt nach Kiel'}<small class="${cls(x)}">${state}</small></div><div class="in"><b>${m<60?m+' Min.':Math.floor(m/60)+' Std. '+m%60}</b><small>${x.off?'':m<lead?'zu knapp':'los um '+hm(go)}</small></div></div>`}).join('')||'<p class="msg">In den nächsten Stunden kein Regionalzug nach Kiel gefunden.</p>';
+  return;
+ }
+ const g=new Map();
+ for(const x of d.deps){if(!s.lines.includes(x.line)||mins(x)<lead||x.dep<now)continue;const i=x.line+'|'+x.plat;g.has(i)||g.set(i,[]);g.get(i).push(x)}
+ $(k).innerHTML=[...g].sort((a,b)=>s.lines.indexOf(a[1][0].line)-s.lines.indexOf(b[1][0].line)||a[0].localeCompare(b[0])).map(([,v])=>{
+  const t=v.slice(0,3), via=s.via[t[0].plat], h=[...new Set(t.map(x=>x.head))].join(' / ');
+  return `<div class="row">${badge(t[0].line)}<div class="dir">${esc(h)}${via?`<small>${via}</small>`:''}</div>${t.map(x=>`<div class="dep ${cls(x)} ${k==='kel'&&x===t.find(y=>!y.off)?'go':''}"><b>${mins(x)}</b><small>${x.off?'fällt aus':hm(x.dep)+delay(x)}</small></div>`).join('')}</div>`}).join('')||'<p class="msg">Gerade keine Abfahrten.</p>';
+}
+
+// ---------- Wetter ----------
+const CLOUD='<path d="M7 19h11a4 4 0 0 0 .6-7.95A6 6 0 0 0 7.1 9.6 4.8 4.8 0 0 0 7 19z" fill="#aab4bb"/>', SUN='<circle cx="12" cy="12" r="5" fill="#f5a300"/><g stroke="#f5a300" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g>', MOON='<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" fill="#8d97b8"/>';
+const up=x=>`<g transform="translate(0 -4)">${x}</g>`, small=x=>`<g transform="translate(9 0) scale(.6)">${x}</g>`;
+const drops=c=>`<path d="M8 17.5l-1 3M12.5 17.5l-1 3M17 17.5l-1 3" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`;
+const ICON={'clear-day':SUN,'clear-night':MOON,'partly-cloudy-day':small(SUN)+CLOUD,'partly-cloudy-night':small(MOON)+CLOUD,cloudy:CLOUD,fog:CLOUD+'<path d="M5 22h14" stroke="#9db0b8" stroke-width="2"/>',wind:CLOUD,rain:up(CLOUD)+drops('#2f80ed'),sleet:up(CLOUD)+drops('#7fb5e6'),snow:up(CLOUD)+'<g fill="#7fb5e6"><circle cx="8" cy="19" r="1.4"/><circle cx="12.5" cy="21" r="1.4"/><circle cx="17" cy="19" r="1.4"/></g>',hail:up(CLOUD)+drops('#7f8b93'),thunderstorm:up(CLOUD)+'<path d="M13 14l-3 5h3l-1 4 4-6h-3z" fill="#f5a300"/>'};
+const icon=i=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]||CLOUD}</svg>`;
+const NAME={'clear-day':'Sonnig','clear-night':'Klar','partly-cloudy-day':'Leicht bewölkt','partly-cloudy-night':'Leicht bewölkt',cloudy:'Bewölkt',fog:'Nebel',wind:'Windig'}, COND={rain:'Regen',sleet:'Schneeregen',snow:'Schnee',hail:'Hagel',thunderstorm:'Gewitter'};
+const wind16=d=>d==null?'':['N','NO','O','SO','S','SW','W','NW'][Math.round(d/45)%8];
+let cur=null, fc=[];
+async function pullWeather(){
+ const base=`https://api.brightsky.dev/`, p=`lat=${LAT}&lon=${LON}`;
+ const from=new Date(Math.floor(Date.now()/36e5)*36e5), to=new Date(+from+5*864e5);
+ const [c,f,a]=await Promise.allSettled([get(base+'current_weather?'+p),get(`${base}weather?${p}&date=${from.toISOString()}&last_date=${to.toISOString()}`),get(base+'alerts?'+p)]);
+ if(c.value)cur=c.value.weather; if(f.value)fc=f.value.weather.filter(x=>x.temperature!=null);
+ if(a.value){const l=a.value.alerts.filter(x=>!x.expires||new Date(x.expires)>Date.now());$('warn').hidden=!l.length;$('warn').textContent=l.map(x=>x.headline_de||x.event_de).join(' · ')}
+ drawWeather();drawWind();
+}
+let rainText='';
+const drawBar=()=>{const n=fc.filter(x=>+new Date(x.timestamp)>Date.now()).slice(0,3).map(x=>x.precipitation_probability).filter(x=>x!=null);$('bar').innerHTML=(rainText||n.length)?`${esc(rainText||'Regen')}<span>${n.length?'3 Std.: bis '+Math.max(...n)+' %':''}</span>`:''}; // nur auf dem iPhone sichtbar
+function drawWeather(){
+ if(cur){const i=COND[cur.condition]?cur.condition:cur.icon;$('now').innerHTML=`${icon(i)}<b>${Math.round(cur.temperature)}°</b><span>${COND[cur.condition]||NAME[cur.icon]||''}</span>`}
+ drawBar();
+ // Der Wert zu einer Uhrzeit gilt für die Stunde davor
+ const next=fc.filter(x=>+new Date(x.timestamp)>Date.now());
+ $('p3').innerHTML=next.length?next.slice(0,3).map(x=>{const p=x.precipitation_probability,h=hourOf(x.timestamp);return`<div class="${p>=50?'wet':''}"><small>${(h+23)%24} bis ${h} Uhr</small><b>${p??'–'} %</b><small>${num(x.precipitation||0,1)} mm</small></div>`}).join(''):'<p class="msg">Vorhersage gerade nicht erreichbar.</p>';
+ $('hours').innerHTML=next.slice(3,10).map(x=>`<div><small>${hourOf(x.timestamp)} Uhr</small>${icon(x.icon)}${Math.round(x.temperature)}°<small>${x.precipitation_probability??'–'} %</small></div>`).join('');
+ const days={};for(const x of fc)(days[isoDay(x.timestamp)]??=[]).push(x);
+ $('days').innerHTML=Object.entries(days).filter(([d,v])=>d!==isoDay(Date.now())&&v.length>20).slice(0,4).map(([,v])=>{const t=v.map(x=>x.temperature),r=v.reduce((s,x)=>s+(x.precipitation||0),0),noon=v.find(x=>hourOf(x.timestamp)===13)||v[0];
+  return `<div><small>${wd(v[0].timestamp)}</small>${icon(r>=2&&!/snow|sleet|thunder/.test(noon.icon)?'rain':noon.icon)}${Math.round(Math.max(...t))}° <span class="mute">${Math.round(Math.min(...t))}°</span><small>${num(r,1)} mm</small></div>`}).join('');
+}
+
+// ---------- Regenradar ----------
+let map, frames=[], fi=0, playing=!matchMedia('(prefers-reduced-motion:reduce)').matches, nowIdx=0;
+const mc=(lat,lon)=>[lon*20037508.34/180,Math.log(Math.tan((90+lat)*Math.PI/360))/Math.PI*20037508.34], B=[[52.75,8.45],[54.4,11.5]];
+if(window.L){
+ map=L.map('map',{zoomControl:false,minZoom:7,maxZoom:11,maxBounds:B,attributionControl:false}).setView([LAT,LON],9);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:11}).addTo(map);
+ L.circleMarker([LAT,LON],{radius:6,color:'#fff',weight:3,fillColor:'#f2631f',fillOpacity:1}).addTo(map).bindTooltip('UKE',{permanent:true,direction:'right',offset:[8,0]});
+}
+async function pullRadar(){
+ let j;try{j=await get(`https://api.brightsky.dev/radar?lat=${LAT}&lon=${LON}&distance=1000&format=plain`)}catch{if(!frames.length)$('rain').textContent='Radar gerade nicht erreichbar.';return}
+ const r=j.radar.map(x=>({t:+new Date(x.timestamp),mmh:Math.max(...x.precipitation_5.flat())*.12})), now=Date.now();
+ const fut=r.filter(x=>x.t>now-5*MIN), wet=x=>x.mmh>=.2, first=fut.findIndex(wet);
+ const end=fut.length?hm(fut.at(-1).t):'';
+ let txt;
+ if(!fut.length)txt='Radarprognose gerade veraltet.';
+ else if(first<0)txt=`Trocken bis mindestens ${end} Uhr`;
+ else if(first===0){const dry=fut.findIndex((x,i)=>!wet(x)&&(fut[i+1]?!wet(fut[i+1]):true));txt=dry<0?`Regen bis mindestens ${end} Uhr`:`Regen bis etwa ${hm(fut[dry].t)} Uhr`}
+ else txt=`Regen ab etwa ${hm(fut[first].t)} Uhr`;
+ $('rain').textContent=rainText=txt;drawBar();
+ $('bars').innerHTML=fut.map(x=>`<i style="height:${x.mmh<.05?0:Math.min(100,12+Math.sqrt(x.mmh/10)*88)}%" title="${hm(x.t)}: ${x.mmh.toFixed(1)} mm/h"></i>`).join('');
+ $('axis').innerHTML=fut.length?`<span>jetzt</span><span>${hm(fut[fut.length>>1].t)}</span><span>${end}</span>`:'';
+ if(!map)return;
+ const [x0,y0]=mc(...B[0]),[x1,y1]=mc(...B[1]);
+ const old=frames;
+ frames=r.filter(x=>x.t>=now-35*MIN&&x.t%(10*MIN)===0).map(x=>({t:x.t,o:L.imageOverlay('https://maps.dwd.de/geoserver/dwd/wms?'+new URLSearchParams({service:'WMS',version:'1.1.1',request:'GetMap',layers:'dwd:Radar_rv_product_1x1km_ger',styles:'',format:'image/png',transparent:'true',srs:'EPSG:3857',bbox:[x0,y0,x1,y1].map(Math.round).join(),width:680,height:Math.round(680*(y1-y0)/(x1-x0)),time:new Date(x.t).toISOString()}),B,{opacity:0}).addTo(map)}));
+ old.forEach(f=>f.o.remove());
+ nowIdx=Math.max(0,frames.findIndex(f=>f.t>=now-5*MIN));$('t').max=Math.max(0,frames.length-1);show(nowIdx);
+}
+function show(i){fi=i;frames.forEach((f,k)=>f.o.setOpacity(k===i?.72:0));$('t').value=i;const f=frames[i];$('tl').textContent=f?hm(f.t)+(i>nowIdx?' Prognose':''):''}
+const label=()=>$('pp').textContent=playing?'Pause':'Start';label();
+$('pp').onclick=()=>{playing=!playing;label()};$('t').oninput=e=>{playing=false;label();show(+e.target.value)};
+setInterval(()=>{if(playing&&frames.length&&!document.hidden)show((fi+1)%frames.length)},900);
+
+
+// ---------- Störungen und Verspätungen ----------
+const LINES=[['U1','kel'],['U3','kel'],['RE7','dam'],['RE70','dam'],['20','jul'],['25','jul'],['22','tar'],['X22','tar'],['105','tar']];
+const forLine=(l,k)=>(data[k]?.deps||[]).filter(x=>x.line===l&&(k!=='dam'||/^Kiel/.test(x.to)||/^Kiel/.test(x.head)));
+function drawTrouble(){
+ const texts=new Set(), out=[], good=[], plan=[];
+ for(const [l,k] of LINES){
+  const now=Date.now(), v=forLine(l,k).filter(x=>x.dep>now&&x.dep<now+(k==='dam'?240:60)*MIN), off=v.filter(x=>x.off), rt=v.filter(x=>x.rt&&!x.off), m=Math.max(0,...rt.map(x=>Math.round((x.dep-x.plan)/MIN)));
+  v.forEach(x=>x.al.forEach(t=>texts.add(l+': '+t)));
+  if(off.length)out.push([l,'bad',`${off.length>1?off.length+' Ausfälle':'Ausfall'}: ${off.slice(0,3).map(x=>hm(x.plan)).join(', ')}`]);
+  if(m>=3)out.push([l,'warn',`Verspätung bis ${m} Min.`]);
+  if(!off.length&&m<3)(rt.length?good:plan).push(l);
+ }
+ const any=Object.values(data).some(d=>d.deps);
+ $('lines').innerHTML=!any?'<p class="msg">Keine Verbindung zum Fahrplandienst.</p>':out.map(([l,c,t])=>`<div class="line">${badge(l)}<span class="st ${c}">${t}</span></div>`).join('')+(good.length?`<p class="more"><span class="st ok">Läuft:</span> ${good.join(', ')}</p>`:'')+(plan.length?`<p class="more">Ohne Echtzeit: ${plan.join(', ')}</p>`:'');
+ $('alerts').innerHTML=[...texts].slice(0,4).map(t=>`<p>${esc(t)}</p>`).join('');
+}
+
+// ---------- StadtRAD ----------
+const BIKES=[['Tarpenbekstraße / Ernst-Thälmann-Platz','Am Röhrenbunker'],['U Kellinghusenstraße / Loogeplatz','U Kellinghusenstraße'],['Martinistraße / Haupteingang Klinikum','UKE Haupteingang']];
+let bikes=null;
+async function pullBikes(){
+ try{const j=await get('https://api.citybik.es/v2/networks/stadtrad-hamburg-db?fields=stations');bikes=j.network.stations}catch{}
+ if(!bikes){$('bikes').innerHTML='<p class="msg">StadtRAD gerade nicht erreichbar.</p>';return}
+ let oldest=0;
+ $('bikes').innerHTML=BIKES.map(([n,label],i)=>{const s=bikes.find(x=>x.name.trim()===n);if(!s)return`<div class="bike"><div>${label}</div><b>?</b></div>`;
+  const u=Date.parse((s.extra?.last_updated||'')+'Z')||0;if(u)oldest=Math.max(oldest,(Date.now()-u)/MIN);const f=s.free_bikes;
+  return `<div class="bike ${f<3?'few':''}"><div>${label}<small>${esc(n)}</small></div><b>${f}</b></div>`}).join('');
+ $('s-bike').textContent=oldest>30?`Stand vor ${oldest<120?Math.round(oldest)+' Min.':Math.round(oldest/60)+' Std.'}`:'freie Räder';
+}
+
+// ---------- Elbe, Pegel St. Pauli. Höhen in m über Normalhöhennull ----------
+const ZERO=-5.004, MHW=2.14, FISH=3.5, SURGE=3.65;
+let elbe=[];
+async function pullElbe(){
+ try{const j=await get('https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/HAMBURG%20ST.%20PAULI/W/measurements.json?start=PT26H');elbe=j.filter((x,i)=>i%5===0||i===j.length-1).map(x=>({t:+new Date(x.timestamp),h:x.value/100+ZERO}))}catch{}
+ drawElbe();
+}
+function drawElbe(){
+ if(!elbe.length){$('level').textContent='Pegel gerade nicht erreichbar.';return}
+ const e=elbe, c=e.at(-1), prev=e.findLast(x=>x.t<=c.t-30*MIN)||e[0], d=c.h-prev.h, trend=d>.04?'steigt':d<-.04?'fällt':'steht';
+ const ext=s=>{let best=null;for(const x of e){if(x.t>c.t-60*MIN||x.t<e[0].t+60*MIN)continue;if(e.every(y=>Math.abs(y.t-x.t)>180*MIN||s*y.h<=s*x.h)&&(!best||x.t-best.t>60*MIN))best=x}return best};
+ const hi=ext(1), T=745*MIN, nx=x=>{let t=x.t;while(t<c.t)t+=T;return t};
+ const top=Math.max(c.h,hi&&c.t-hi.t<6*36e5?hi.h:-9), st=top>=5.64?['Sehr schwere Sturmflut','bad']:top>=4.64?['Schwere Sturmflut','bad']:top>=SURGE?['Sturmflut','bad']:top>=FISH?['Fischmarkt wird überflutet','bad']:top>=MHW+.7?['Deutlich erhöht','warn']:['Kein Hochwasser','ok'];
+ $('level').innerHTML=`<b>${num(c.h,2)} m</b><span>${trend}</span><span class="st ${st[1]}">${st[0]}</span>`;
+ $('tides').textContent=hi?`Letztes Hochwasser ${hm(hi.t)} mit ${num(hi.h,2)} m, nächstes etwa ${hm(nx(hi))}.`:'';
+ $('s-elbe').textContent=Date.now()-c.t>45*MIN?'Stand '+hm(c.t):'St. Pauli';
+ const W=$('curve').clientWidth||360,H=130,y1=Math.max(4,...e.map(x=>x.h))+.3,y0=Math.min(-2,...e.map(x=>x.h))-.2,X=t=>(t-e[0].t)/(c.t-e[0].t)*(W-8),Y=h=>(y1-h)/(y1-y0)*(H-22);
+ const p=e.map((x,i)=>(i?'L':'M')+X(x.t).toFixed(1)+' '+Y(x.h).toFixed(1)).join('');
+ const ln=(h,t,col)=>`<path d="M0 ${Y(h)}H${W}" stroke="${col}" stroke-dasharray="4 4"/><text x="0" y="${Y(h)-5}">${t}</text>`;
+ const ticks=e.filter(x=>x.t%(6*36e5)<5*MIN&&X(x.t)>20&&X(x.t)<W-24).map(x=>`<text x="${X(x.t)}" y="${H-3}" text-anchor="middle">${hm(x.t)}</text>`).join('');
+ $('curve').setAttribute('viewBox',`0 0 ${W} ${H}`);
+ $('curve').innerHTML=`<path d="${p}L${X(c.t)} ${H-22}L0 ${H-22}Z" fill="#2f80ed" fill-opacity=".14"/>${ln(FISH,'Fischmarkt unter Wasser ab 3,50 m','#d92d20')}${ln(MHW,'Mittleres Hochwasser','#98a1a8')}<path d="${p}" fill="none" stroke="#2f80ed" stroke-width="2.5"/><circle cx="${X(c.t)}" cy="${Y(c.h)}" r="5" fill="#f2631f" stroke="#fff" stroke-width="2"/>${ticks}`;
+}
+
+// ---------- Wind und Segelfenster ----------
+const kn=v=>(v??0)/1.852, bft=k=>[1,4,7,11,17,22,28,34,41,48,56,64].findIndex(x=>k<x)<0?12:[1,4,7,11,17,22,28,34,41,48,56,64].findIndex(x=>k<x);
+function drawWind(){
+ if(!fc.length){$('wind').innerHTML='<p class="msg">Windvorhersage gerade nicht erreichbar.</p>';return}
+ const t0=isoDay(Date.now()), t1=isoDay(Date.now()+864e5), top=Math.max(25,...fc.slice(0,48).map(x=>kn(x.wind_gust_speed)));
+ const day=(d,name)=>{
+  const v=fc.filter(x=>isoDay(x.timestamp)===d&&hourOf(x.timestamp)>=7&&hourOf(x.timestamp)<=21);if(!v.length)return`<div class="wd"><h3>${name}</h3><p class="mute">Heute sind alle Stunden vorbei.</p></div>`;
+  const good=x=>kn(x.wind_speed)>=cfg.wmin&&kn(x.wind_speed)<=cfg.wmax&&kn(x.wind_gust_speed)<=cfg.gmax&&(x.precipitation||0)<.3&&x.condition!=='thunderstorm'&&(x.solar==null?hourOf(x.timestamp)>8&&hourOf(x.timestamp)<17:x.solar>0);
+  let best=[],run=[];for(const x of v){run=good(x)?[...run,x]:[];if(run.length>best.length)best=run}
+  const ok=best.length>=2, dl=v.filter(x=>x.solar==null||x.solar>0), set=dl.length?dl:v, ks=set.map(x=>kn(x.wind_speed)), g=Math.max(...set.map(x=>kn(x.wind_gust_speed)));
+  const why=!dl.length?'Es ist schon dunkel.':Math.max(...ks)<cfg.wmin?'Zu wenig Wind.':Math.min(...ks)>cfg.wmax?'Zu viel Wind.':g>cfg.gmax?`Böen bis ${Math.round(g)} kn.`:set.some(x=>x.precipitation>=.3)?'Zu nass.':'Kein Fenster ab 2 Stunden.';
+  const lo=Math.round(Math.min(...ks)),hi=Math.round(Math.max(...ks));
+  return `<div class="wd"><h3>${name}: <span class="st ${ok?'ok':''}">${ok?`Segeln ${hourOf(best[0].timestamp)} bis ${hourOf(best.at(-1).timestamp)+1} Uhr`:'kein Segelfenster'}</span></h3><p class="mute">${lo===hi?lo:lo+' bis '+hi} kn aus ${wind16(set[set.length>>1].wind_direction)} (${bft(hi)} Bft), Böen ${Math.round(g)} kn.${ok?'':' '+why}</p><div class="wb">${v.map(x=>`<div class="${ok&&best.includes(x)?'in':''}" title="${hourOf(x.timestamp)} Uhr: ${Math.round(kn(x.wind_speed))} kn, Böen ${Math.round(kn(x.wind_gust_speed))} kn"><i style="height:${kn(x.wind_gust_speed)/top*100}%"></i><u style="height:${kn(x.wind_speed)/top*100}%"></u></div>`).join('')}</div><div class="wx">${v.map((x,i)=>`<span>${i%3?'':hourOf(x.timestamp)}</span>`).join('')}</div></div>`};
+ $('wind').innerHTML=day(t0,'Heute')+day(t1,'Morgen');
+}
+
+// ---------- Spiele von HSV, FC St. Pauli und HTHC 1. Herren ----------
+const STADIUM={6:'BayArena, Leverkusen',7:'Signal Iduna Park, Dortmund',9:'Veltins-Arena, Gelsenkirchen',16:'MHPArena, Stuttgart',31:'Home Deluxe Arena, Paderborn',40:'Allianz Arena, München',65:'RheinEnergieStadion, Köln',80:'An der Alten Försterei, Berlin',81:'Mewa Arena, Mainz',87:'Borussia-Park, Mönchengladbach',91:'Deutsche Bank Park, Frankfurt',95:'WWK Arena, Augsburg',100:'Volksparkstadion, Hamburg',112:'Europa-Park Stadion, Freiburg',134:'Weserstadion, Bremen',175:'PreZero Arena, Sinsheim',198:'Ursapharm-Arena, Elversberg',1635:'Red Bull Arena, Leipzig',199:'Voith-Arena, Heidenheim',76:'Fritz-Walter-Stadion, Kaiserslautern',78:'Avnet Arena, Magdeburg',79:'Max-Morlock-Stadion, Nürnberg',83:'Schüco-Arena, Bielefeld',177:'Rudolf-Harbig-Stadion, Dresden',74:'Eintracht-Stadion, Braunschweig',93:'Stadion der Freundschaft, Cottbus',98:'Millerntor-Stadion, Hamburg',55:'Heinz von Heiden Arena, Hannover',54:'Olympiastadion, Berlin',104:'Holstein-Stadion, Kiel',105:'Wildparkstadion, Karlsruhe',115:'Sportpark Ronhof, Fürth',118:'Stadion am Böllenfalltor, Darmstadt',129:'Ruhrstadion, Bochum',36:'Bremer Brücke, Osnabrück',131:'Volkswagen Arena, Wolfsburg'};
+const HALL={'UHC Hamburg':'UHC-Halle, Wesselblek','Hamburger Polo Club':'Polo-Halle, Jenischstraße 26','Klipper THC':'Klipper-Halle, Eckerkamp 38'}, OPP={DCADA:'Club an der Alster'};
+const CLUBS=[['HSV','#0a5bab','#fff','Hamburger SV',100],['FCSP','#5b2c16','#fff','FC St. Pauli',98],['HTHC','#14171a','#ffd500','HTHC 1. Herren',0]];
+const dayFmt=fmt({weekday:'short',day:'numeric',month:'numeric'}), games={};
+const berlin=(y,m,d,h,i)=>{const u=Date.UTC(y,m-1,d,h,i), off=((hourOf(u)-h+36)%24)-12;return u-off*36e5}; // Berliner Ortszeit, egal wo das Gerät ist
+async function football(id,q){
+ const j=await get(`https://api.openligadb.de/getmatchesbyteam/${encodeURIComponent(q)}/0/8`);
+ return j.filter(x=>/^(bl1|bl2|dfb.*|rel.*)$/i.test(x.leagueShortcut)&&(x.team1.teamId===id||x.team2.teamId===id)&&!x.matchIsFinished).map(x=>{
+  const home=x.team1.teamId===id, o=home?x.team2:x.team1, t=+new Date(x.matchDateTimeUTC), l=x.location;
+  // Vor der Saison eingetragene Zeiten sind Platzhalter, bis die DFL genau ansetzt
+  const open=x.lastUpdateDateTime<`${x.leagueSeason}-08-01`&&t-Date.now()>21*864e5;
+  return{t,home,opp:o.teamName,place:l?.locationStadium?[l.locationStadium,l.locationCity].filter(Boolean).join(', '):STADIUM[x.team1.teamId]||'',open}});
+}
+async function hockey(){
+ const j=await get('https://hthc.de/wp-json/wp/v2/pages?slug=termine-hockey&_fields=content'), doc=new DOMParser().parseFromString(j[0].content.rendered,'text/html');
+ return [...doc.querySelectorAll('tr')].map(tr=>[...tr.cells].map(c=>c.textContent.trim())).filter(c=>c[0]==='1. Herren'&&/^\d+\.\d+\.\d{4}$/.test(c[3])).map(c=>{
+  const [d,m,y]=c[3].split('.').map(Number), [h,i]=(c[4]||'').split(':').map(Number), home=c[1]==='HTHC', o=home?c[2]:c[1];
+  return{t:berlin(y,m,d,h||12,i||0),home,opp:OPP[o]||o,place:home?(m>=11||m<=2?'HTHC-Halle, Voßberg':'HTHC-Platz'):HALL[o]||'auswärts',open:!c[4]}});
+}
+async function pullSport(){
+ await Promise.allSettled(CLUBS.map(async([k,,,q,id])=>{games[k]=(id?await football(id,q):await hockey()).sort((a,b)=>a.t-b.t)}));
+ $('sport').innerHTML=CLUBS.map(([k,bg,fg,name])=>{const g=(games[k]||[]).filter(x=>x.t>Date.now()-2*36e5).slice(0,3);
+  return`<div><h3><span class="badge" style="background:${bg};color:${fg}">${k}</span>${name}</h3>${g.map(x=>`<div class="game"><div><b>${dayFmt(x.t)}</b><small>${x.open?'vorläufig':hm(x.t)+' Uhr'}</small></div><div>${x.home?'<span class="home">Heim</span> gegen':'bei'} ${esc(x.opp)}<small>${esc(x.place)}</small></div></div>`).join('')||`<p class="msg">${games[k]?'Keine Termine eingetragen.':'Spielplan gerade nicht erreichbar.'}</p>`}</div>`}).join('');
+}
+
+// ---------- Geschäfte und Feiertage in Hamburg ----------
+const D=(y,m,d)=>new Date(y,m-1,d,12), plus=(d,n)=>D(d.getFullYear(),d.getMonth()+1,d.getDate()+n), same=(a,b)=>a.toDateString()===b.toDateString();
+function holidays(y){
+ const a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b>>2)-(((b-((b+8)/25|0)+1)/3)|0)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=(a+11*h+22*l)/451|0,s=h+l-7*m+114,e=D(y,s/31|0,s%31+1);
+ return [[D(y,1,1),'Neujahr'],[plus(e,-2),'Karfreitag'],[plus(e,1),'Ostermontag'],[D(y,5,1),'Tag der Arbeit'],[plus(e,39),'Christi Himmelfahrt'],[plus(e,50),'Pfingstmontag'],[D(y,10,3),'Tag der Deutschen Einheit'],[D(y,10,31),'Reformationstag'],[D(y,12,25),'1. Weihnachtstag'],[D(y,12,26),'2. Weihnachtstag']];
+}
+function drawShops(){ // meldet sich nur, wenn in den nächsten 2 Tagen ein Feiertag, Heiligabend oder Silvester ansteht
+ const [y,m,d]=isoDay(Date.now()).split('-').map(Number), t=D(y,m,d), all=[...holidays(y),...holidays(y+1)];
+ const hol=x=>all.find(h=>same(h[0],x))?.[1], shut=x=>hol(x)||(x.getDay()===0?'Sonntag':''), W=x=>x.toLocaleDateString('de-DE',{weekday:'long'}), name=i=>['Heute','Morgen'][i]||W(plus(t,i));
+ const out=[];
+ for(let i=0;i<3;i++){
+  const x=plus(t,i), h=hol(x), md=(x.getMonth()+1)*100+x.getDate();
+  if(h&&!(i&&hol(plus(x,-1)))){let e=x;while(shut(plus(e,1)))e=plus(e,1);const re=plus(e,1);out.push(`${name(i)} ist ${h}, die Geschäfte sind ${same(e,x)?'zu':'bis einschließlich '+W(e)+' zu'}.${i?'':` Wieder offen am ${W(re)}.`}`)}
+  else if(!shut(x)&&md===1224)out.push(`${name(i)} ist Heiligabend, die Geschäfte schließen spätestens um 14 Uhr.`);
+  else if(!shut(x)&&md===1231)out.push(`${name(i)} ist Silvester, viele Geschäfte schließen früher.`);
+ }
+ $('shop').hidden=!out.length;$('shop').textContent=out.join(' ');
+}
+
+new ResizeObserver(()=>{if(elbe.length)drawElbe()}).observe($('c-elbe'));
+
+// ---------- Einstellungen ----------
+$('cfg').onclick=()=>{$('fields').innerHTML=Object.entries(FIELDS).map(([k,v])=>`<label>${v[0]}<input id="f-${k}" type="number" inputmode="numeric" min="${/wmax|gmax/.test(k)?1:0}" max="90" value="${cfg[k]}"></label>`).join('');$('dlg').returnValue='';$('dlg').showModal()};
+$('dlg').onclose=()=>{setTimeout(drawWind);if($('dlg').returnValue!=='ok')return;for(const k in FIELDS){const v=parseInt($('f-'+k).value);if(v>=0)cfg[k]=v}save('cfg',cfg);for(const k in STOPS)pull(k)};
+
+// ---------- Takt: nur laden, wenn die Seite sichtbar ist ----------
+const last={}, due=(k,sec,fn)=>{if(Date.now()-(last[k]||0)>=sec*1e3){last[k]=Date.now();fn()}};
+function tick(){
+ const n=Date.now();$('clock').textContent=hm(n);$('date').textContent=longDate(n);
+ if(document.hidden)return;
+ for(const k in STOPS)due(k,STOPS[k].every||60,()=>pull(k));
+ due('wx',600,pullWeather);due('rad',300,pullRadar);due('bike',300,pullBikes);due('elbe',300,pullElbe);due('shop',600,drawShops);due('sport',10800,pullSport);
+}
+setInterval(tick,1000);setInterval(()=>{for(const k in STOPS)drawStop(k);drawTrouble()},1e4);
+document.addEventListener('visibilitychange',tick);
+const gh=location.hostname.match(/^(.+)\.github\.io$/);if(gh){const a=$('src');if(a)a.href=`https://github.com/${gh[1]}/${location.pathname.split('/')[1]||gh[0]}`;a.hidden=false}
+tick();
+}
+</script>
+<!-- Steht zuletzt, damit die Schiffskarte den Rest nie aufhält. Offizieller Einbettcode von vesselfinder.com/embed -->
+<section id="ships"><div class="top"><h2>Schiffe auf der Elbe bei Wedel</h2></div>
+<script>
+var width="100%", height="420", latitude="53.575", longitude="9.66", zoom="12", names=true;
+</script>
+<script src="https://www.vesselfinder.com/aismap.js"></script>
+<p class="more">Schiff antippen für Details. <a href="https://www.hafen-hamburg.de/de/alle-schiffe/erwartete-schiffe/">Erwartete Schiffe mit Länge und Ankunftszeit</a></p></section>
+</body>
+</html>
